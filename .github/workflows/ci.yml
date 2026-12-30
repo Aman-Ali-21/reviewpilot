@@ -28,6 +28,13 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Check that migrations match the schema
+        run: |
+          pnpm db:generate
+          if [ -n "$(git status --porcelain -- packages/db/migrations)" ]; then
+            echo "::error::The schema changed without a migration. Run pnpm db:generate and commit the result."
+            exit 1
+          fi
 
   unit:
     name: Unit tests

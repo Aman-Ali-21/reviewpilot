@@ -6,6 +6,7 @@
   },
   "include": [
     "vitest.config.ts",
+    "packages/*/drizzle.config.ts",
     "vitest.integration.config.ts",
     "scripts/**/*.ts",
     "tests/**/*.ts",
