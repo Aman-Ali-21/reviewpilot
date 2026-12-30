@@ -10,9 +10,7 @@ try {
   if (error instanceof EnvError) {
     console.error(error.message);
   } else {
-    // Drizzle wraps the real Postgres error, which says what went wrong.
-    const reason = error instanceof Error && error.cause ? error.cause : error;
-    console.error('Migration failed:', describeError(reason));
+    console.error('Migration failed:', describeError(error));
   }
   process.exitCode = 1;
 }

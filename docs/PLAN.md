@@ -1,6 +1,6 @@
 # ReviewPilot: Phase 1 plan
 
-Status: **approved**. Work in progress.
+Status: **approved**. Tasks 1 to 5 are done; Task 6 is next.
 Source of truth: the ReviewPilot build guide. Versions and GitHub docs checked 2026-12-30.
 Previous phase: [Phase 0](plans/phase-0.md).
 
@@ -97,7 +97,7 @@ Delivery records hold no account data, so they stay after an uninstall.
 ## 6. Tasks
 
 One at a time. For each: restate, list files, write tests, implement, run checks, summarise. Each task
-gets its own branch and pull request.
+gets its own branch, and reaches `main` only after CI passes on it.
 
 ### Task 1: Schema and migrations
 

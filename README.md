@@ -33,7 +33,7 @@ Press Ctrl+C to stop the apps. `pnpm services:down` stops Postgres and Redis and
 
 | Path               | Contents                                                        |
 | ------------------ | --------------------------------------------------------------- |
-| `apps/api`         | Fastify server: `/health` and `/ready`                          |
+| `apps/api`         | Fastify server: health checks and GitHub webhooks               |
 | `apps/worker`      | Background worker; processes no jobs yet                        |
 | `packages/core`    | Pure logic with no input or output, such as the run state rules |
 | `packages/config`  | Environment validation                                          |

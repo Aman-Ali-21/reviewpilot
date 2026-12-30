@@ -10,12 +10,16 @@
   },
   "dependencies": {
     "@reviewpilot/config": "workspace:*",
+    "@reviewpilot/core": "workspace:*",
     "@reviewpilot/db": "workspace:*",
+    "@reviewpilot/github": "workspace:*",
     "@reviewpilot/runtime": "workspace:*",
     "fastify": "5.12.10"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "12.2.4",
-    "@testcontainers/redis": "12.2.4"
+    "@testcontainers/redis": "12.2.4",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1"
   }
 }

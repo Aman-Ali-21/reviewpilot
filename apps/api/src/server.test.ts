@@ -6,7 +6,11 @@ const down = () =>
   Promise.reject(new Error('connect failed for postgresql://user:hunter2@db.internal/app'));
 
 function serverWith(checks: Record<string, () => Promise<void>>) {
-  return buildServer({ checks, logLevel: 'silent' });
+  return buildServer({
+    checks,
+    logLevel: 'silent',
+    webhooks: { secret: 'unused', applyInstallationEvent: () => Promise.resolve('applied') },
+  });
 }
 
 describe('GET /health', () => {

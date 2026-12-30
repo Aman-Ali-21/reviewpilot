@@ -26,6 +26,10 @@ async function start(env: ApiEnv): Promise<void> {
   const server = buildServer({
     logLevel: env.LOG_LEVEL,
     checks: { postgres: () => database.ping(), redis: () => redis.ping() },
+    webhooks: {
+      secret: env.GITHUB_WEBHOOK_SECRET,
+      applyInstallationEvent: (delivery, event) => database.applyInstallationEvent(delivery, event),
+    },
   });
   // Runs after the last request has finished, so requests never lose their connections.
   server.addHook('onClose', async () => {
