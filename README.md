@@ -37,7 +37,8 @@ Press Ctrl+C to stop the apps. `pnpm services:down` stops Postgres and Redis and
 | `apps/worker`      | Background worker; processes no jobs yet                        |
 | `packages/core`    | Pure logic with no input or output, such as the run state rules |
 | `packages/config`  | Environment validation                                          |
-| `packages/db`      | Postgres connection                                             |
+| `packages/db`      | Database tables, migrations and connection                      |
+| `packages/github`  | Webhook signature check                                         |
 | `packages/runtime` | Redis connection, safe error logging and shutdown for both apps |
 
 ## Troubleshooting
@@ -45,7 +46,8 @@ Press Ctrl+C to stop the apps. `pnpm services:down` stops Postgres and Redis and
 - **"Docker is not running":** start Docker Desktop, wait until it is ready, and run `pnpm dev` again.
 - **A port is already in use:** the API uses 3001, Postgres 5433 and Redis 6379. The API port can be
   changed in `.env`; the other two are set in `docker-compose.yml` and must match `.env`.
-- **"Invalid environment":** compare your `.env` with `.env.example`.
+- **"Invalid environment":** compare your `.env` with `.env.example`. If only
+  `GITHUB_WEBHOOK_SECRET` is missing, add it with any random value of at least 32 characters.
 
 ## More
 

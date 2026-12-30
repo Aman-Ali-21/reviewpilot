@@ -33,6 +33,8 @@ const sharedSchema = z.object({
 const apiSchema = sharedSchema.extend({
   API_HOST: z.string().min(1, 'expected a host name or IP address').default('127.0.0.1'),
   API_PORT: port.default(3001),
+  // No default, so a forgotten secret stops the API instead of weakening it.
+  GITHUB_WEBHOOK_SECRET: z.string().min(32, 'expected at least 32 characters'),
 });
 
 export type WorkerEnv = z.infer<typeof sharedSchema>;

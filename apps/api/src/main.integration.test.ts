@@ -4,7 +4,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { freePort, killStartedApps, startApp } from '../../../tests/helpers/app-process.ts';
 
 const startApi = (env: Record<string, string>) =>
-  startApp(new URL('./main.ts', import.meta.url), env);
+  startApp(new URL('./main.ts', import.meta.url), {
+    GITHUB_WEBHOOK_SECRET: 'webhook-secret-for-tests-only-123',
+    ...env,
+  });
 
 async function expectReady(port: number, status: number, checks: Record<string, string>) {
   await vi.waitFor(

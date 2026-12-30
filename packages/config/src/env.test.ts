@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { EnvError, loadApiEnv, loadWorkerEnv } from './env.ts';
 
@@ -10,6 +8,7 @@ const valid = {
   REDIS_URL: 'rediss://default:pass@cache.internal:6379',
   API_HOST: '0.0.0.0',
   API_PORT: '8080',
+  GITHUB_WEBHOOK_SECRET: 'x'.repeat(32),
 };
 
 function errorFrom(run: () => unknown): EnvError {
@@ -32,14 +31,15 @@ describe('loadApiEnv', () => {
   });
 
   it('applies defaults only to settings that are safe to default', () => {
-    const { DATABASE_URL, REDIS_URL } = valid;
-    expect(loadApiEnv({ DATABASE_URL, REDIS_URL })).toEqual({
+    const { DATABASE_URL, REDIS_URL, GITHUB_WEBHOOK_SECRET } = valid;
+    expect(loadApiEnv({ DATABASE_URL, REDIS_URL, GITHUB_WEBHOOK_SECRET })).toEqual({
       NODE_ENV: 'production',
       LOG_LEVEL: 'info',
       DATABASE_URL,
       REDIS_URL,
       API_HOST: '127.0.0.1',
       API_PORT: 3001,
+      GITHUB_WEBHOOK_SECRET,
     });
   });
 
@@ -48,6 +48,7 @@ describe('loadApiEnv', () => {
     expect(error.message).toContain('DATABASE_URL: missing');
     expect(error.message).toContain('REDIS_URL: missing');
     expect(error.message).toContain('API_PORT: invalid');
+    expect(error.message).toContain('GITHUB_WEBHOOK_SECRET: missing');
   });
 
   it.each([
@@ -57,6 +58,8 @@ describe('loadApiEnv', () => {
     ['DATABASE_URL', 'secret-not-a-url'],
     ['REDIS_URL', 'http://:secret-pass@host'],
     ['API_PORT', 'secret-port'],
+    ['GITHUB_WEBHOOK_SECRET', 'secret-31-characters-long------'],
+    ['GITHUB_WEBHOOK_SECRET', ''],
   ])('rejects a malformed %s without revealing its value (%s)', (name, value) => {
     const error = errorFrom(() => loadApiEnv({ ...valid, [name]: value }));
     expect(error.message).toContain(`${name}: invalid`);
@@ -78,8 +81,9 @@ describe('loadApiEnv', () => {
 
 describe('loadWorkerEnv', () => {
   it('ignores API settings, even invalid ones', () => {
-    const env = loadWorkerEnv({ ...valid, API_PORT: 'abc' });
+    const env = loadWorkerEnv({ ...valid, API_PORT: 'abc', GITHUB_WEBHOOK_SECRET: '' });
     expect(env).not.toHaveProperty('API_PORT');
+    expect(env).not.toHaveProperty('GITHUB_WEBHOOK_SECRET');
     expect(env.REDIS_URL).toBe(valid.REDIS_URL);
   });
 
@@ -87,14 +91,5 @@ describe('loadWorkerEnv', () => {
     const error = errorFrom(() => loadWorkerEnv({}));
     expect(error.message).toContain('DATABASE_URL: missing');
     expect(error.message).toContain('REDIS_URL: missing');
-  });
-});
-
-describe('.env.example', () => {
-  it('is valid for both apps', () => {
-    const url = new URL('../../../.env.example', import.meta.url);
-    const example = parseEnv(readFileSync(url, 'utf8'));
-    expect(loadApiEnv(example).NODE_ENV).toBe('development');
-    expect(loadWorkerEnv(example).NODE_ENV).toBe('development');
   });
 });

@@ -37,13 +37,14 @@ Dependencies point inward. `packages/core` holds pure logic and may import only 
 ESLint enforces this with an allowlist. Everything that talks to the outside world sits in an app or
 an adapter package and is passed in.
 
-| Package            | May depend on       |
-| ------------------ | ------------------- |
-| `packages/core`    | Nothing             |
-| `packages/config`  | Zod                 |
-| `packages/db`      | The Postgres client |
-| `packages/runtime` | The Redis client    |
-| `apps/*`           | Any package         |
+| Package            | May depend on                   |
+| ------------------ | ------------------------------- |
+| `packages/core`    | Nothing                         |
+| `packages/config`  | Zod                             |
+| `packages/db`      | The Postgres client             |
+| `packages/github`  | Node only; Octokit from Phase 2 |
+| `packages/runtime` | The Redis client                |
+| `apps/*`           | Any package                     |
 
 ESLint enforces the `core` row. The others are conventions checked in review.
 
