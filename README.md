@@ -38,7 +38,7 @@ Press Ctrl+C to stop the apps. `pnpm services:down` stops Postgres and Redis and
 | `packages/core`    | Pure logic with no input or output, such as the run state rules |
 | `packages/config`  | Environment validation                                          |
 | `packages/db`      | Database tables, migrations and connection                      |
-| `packages/github`  | Webhook signature check                                         |
+| `packages/github`  | Webhook signature check and validation                          |
 | `packages/runtime` | Redis connection, safe error logging and shutdown for both apps |
 
 ## Troubleshooting

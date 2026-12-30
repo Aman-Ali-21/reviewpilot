@@ -1,18 +1,18 @@
 name: CI
 
 on:
+  # Every branch, so changes are tested before they reach main, with or without a pull request.
   push:
-    branches: [main]
   pull_request:
 
 # Read-only, and no job uses secrets, so code from a pull request has nothing to steal.
 permissions:
   contents: read
 
-# A new push to a pull request replaces its older run. Runs on main always finish.
+# A new push to a branch replaces its older run. Runs on main always finish.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Actions are pinned to commits, because a tag can be moved to different code.
 jobs:

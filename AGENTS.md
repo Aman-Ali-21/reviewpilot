@@ -8,7 +8,7 @@ The current plan is in `docs/PLAN.md`.
 - One phase and one small task at a time. For each: restate, list files, write tests, implement, run `pnpm check`, summarise.
 - Wait for approval before starting a new phase.
 - Check official docs for the installed versions. Never invent an API.
-- Use Conventional Commits, short branches and squash merges.
+- Use Conventional Commits and short branches. Squash onto `main` only after CI passes on the branch.
 - Ask when requirements are unclear or conflict.
 
 ## Rules

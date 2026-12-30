@@ -1,0 +1,59 @@
+{
+  "action": "suspend",
+  "installation": {
+    "id": 5001,
+    "app_id": 42,
+    "app_slug": "reviewpilot-example",
+    "account": {
+      "login": "octo-org",
+      "id": 1001,
+      "node_id": "O_example1001",
+      "type": "Organization",
+      "site_admin": false
+    },
+    "target_id": 1001,
+    "target_type": "Organization",
+    "repository_selection": "selected",
+    "permissions": {
+      "contents": "read",
+      "metadata": "read",
+      "pull_requests": "write"
+    },
+    "events": [],
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "single_file_name": null,
+    "suspended_by": {
+      "login": "octo-admin",
+      "id": 1002,
+      "node_id": "U_example1002",
+      "type": "User",
+      "site_admin": false
+    },
+    "suspended_at": "2026-01-02T00:00:00Z"
+  },
+  "repositories": [
+    {
+      "id": 9001,
+      "node_id": "R_example9001",
+      "name": "web",
+      "full_name": "octo-org/web",
+      "private": true
+    },
+    {
+      "id": 9002,
+      "node_id": "R_example9002",
+      "name": "api",
+      "full_name": "octo-org/api",
+      "private": true
+    }
+  ],
+  "requester": null,
+  "sender": {
+    "login": "octo-admin",
+    "id": 1002,
+    "node_id": "U_example1002",
+    "type": "User",
+    "site_admin": false
+  }
+}
