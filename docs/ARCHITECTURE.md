@@ -28,7 +28,7 @@ flowchart LR
 
 This differs from the build guide's diagram in two places. The API writes a delivery record, which
 is how a redelivered webhook is recognised. The dashboard goes through the API, so access checks
-live in one place. Both are proposals from [the plan](PLAN.md), to confirm before the phases that
+live in one place. Both are proposals from [the Phase 0 plan](plans/phase-0.md), to confirm before the phases that
 build them.
 
 ## Dependency rule
