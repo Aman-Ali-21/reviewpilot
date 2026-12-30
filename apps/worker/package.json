@@ -1,0 +1,19 @@
+{
+  "name": "@reviewpilot/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --conditions=development --env-file=../../.env src/main.ts",
+    "build": "tsc --project tsconfig.build.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@reviewpilot/config": "workspace:*",
+    "@reviewpilot/runtime": "workspace:*",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@testcontainers/redis": "12.2.4"
+  }
+}

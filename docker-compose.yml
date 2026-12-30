@@ -1,0 +1,43 @@
+# Local development services only. The API and worker run on Node directly.
+name: reviewpilot
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: reviewpilot
+      POSTGRES_PASSWORD: reviewpilot
+      POSTGRES_DB: reviewpilot
+    ports:
+      # 127.0.0.1 keeps the database unreachable from the network.
+      # 5433, because a locally installed Postgres often uses 5432.
+      - 127.0.0.1:5433:5432
+    volumes:
+      # Postgres 18 images keep data in a versioned folder below this path.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # -h forces TCP: during first-time setup Postgres only answers on its socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, reviewpilot, -d, reviewpilot]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+
+  redis:
+    image: redis:8.12.2-alpine
+    # Queued jobs must survive restarts and must never be evicted to free memory.
+    command: [redis-server, --appendonly, 'yes', --maxmemory-policy, noeviction]
+    ports:
+      - 127.0.0.1:6379:6379
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 128m
+
+volumes:
+  postgres-data:
+  redis-data:

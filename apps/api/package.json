@@ -1,0 +1,21 @@
+{
+  "name": "@reviewpilot/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --conditions=development --env-file=../../.env src/main.ts",
+    "build": "tsc --project tsconfig.build.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@reviewpilot/config": "workspace:*",
+    "@reviewpilot/db": "workspace:*",
+    "@reviewpilot/runtime": "workspace:*",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "12.2.4",
+    "@testcontainers/redis": "12.2.4"
+  }
+}

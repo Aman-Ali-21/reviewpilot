@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+saveExact: true
+engineStrict: true
+# Refuse brand-new releases instead of silently exempting them: a compromised
+# package is usually caught and pulled within its first day.
+minimumReleaseAgeStrict: true
+# Install scripts can run any code, so each one is a decision. These come from
+# Testcontainers and are not needed for it to work.
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

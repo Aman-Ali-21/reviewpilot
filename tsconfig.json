@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "customConditions": ["development"]
+  },
+  "include": [
+    "vitest.config.ts",
+    "vitest.integration.config.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "apps/*/src/**/*.ts",
+    "packages/*/src/**/*.ts"
+  ]
+}
