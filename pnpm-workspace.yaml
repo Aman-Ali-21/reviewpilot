@@ -8,8 +8,9 @@ engineStrict: true
 # package is usually caught and pulled within its first day.
 minimumReleaseAgeStrict: true
 # Install scripts can run any code, so each one is a decision. These come from
-# Testcontainers and are not needed for it to work.
+# Testcontainers and drizzle-kit, which work without them.
 allowBuilds:
   cpu-features: false
+  esbuild: false
   protobufjs: false
   ssh2: false

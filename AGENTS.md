@@ -30,6 +30,8 @@ The current plan is in `docs/PLAN.md`.
 - `pnpm format`: fix formatting
 - `pnpm test`: unit tests
 - `pnpm test:integration`: tests against real Postgres and Redis (needs Docker)
+- `pnpm db:generate`: write a migration after changing `packages/db/src/schema.ts`; commit it, and never edit one that has been merged
+- `pnpm db:migrate`: apply new migrations (`pnpm dev` does this too)
 - `pnpm services:down`: stop Postgres and Redis, keeping their data
 
 ## Notes

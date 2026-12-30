@@ -2,3 +2,6 @@ pnpm-lock.yaml
 dist/
 coverage/
 .next/
+
+# Written by drizzle-kit
+packages/db/migrations/

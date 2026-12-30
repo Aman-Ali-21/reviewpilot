@@ -8,13 +8,15 @@
     "node": ">=24.12.0 <25"
   },
   "scripts": {
-    "dev": "node scripts/prepare-dev.ts && pnpm --parallel --filter \"./apps/*\" run dev",
+    "dev": "node scripts/prepare-dev.ts && pnpm db:migrate && pnpm --parallel --filter \"./apps/*\" run dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:generate": "pnpm --filter @reviewpilot/db run generate",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "services:up": "docker compose up --detach --wait",
     "services:down": "docker compose down",
     "build": "pnpm --recursive --if-present run build",
