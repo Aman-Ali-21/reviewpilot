@@ -1,35 +1,8 @@
+import type { InstallationEvent, RepositoryRef } from '@reviewpilot/core';
 import { z } from 'zod';
 
-export interface RepositoryRef {
-  githubRepositoryId: number;
-  fullName: string;
-}
-
-/** The parts of a webhook ReviewPilot uses, in its own terms. */
-export type WebhookEvent =
-  | {
-      type: 'installation.created';
-      githubInstallationId: number;
-      account: string;
-      repositories: RepositoryRef[];
-      /** GitHub did not give the full picture, so the list must be fetched from its API. */
-      listIncomplete: boolean;
-    }
-  | {
-      type: 'installation.deleted' | 'installation.suspended' | 'installation.unsuspended';
-      githubInstallationId: number;
-    }
-  | {
-      type: 'repositories.changed';
-      githubInstallationId: number;
-      added: RepositoryRef[];
-      removedIds: number[];
-      /** As above: something was removed, but GitHub did not say what. */
-      listIncomplete: boolean;
-    };
-
 export type ParsedWebhook =
-  | { status: 'accepted'; event: WebhookEvent }
+  | { status: 'accepted'; event: InstallationEvent }
   /** A valid kind of webhook that ReviewPilot has no use for. */
   | { status: 'ignored' }
   /** Names the bad fields. Safe to log: it never contains a value. */
@@ -58,7 +31,7 @@ const created = z
     installation: z.object({ id: githubId, account: accountName }),
     repositories: z.array(repository).optional(),
   })
-  .transform(({ installation, repositories }): WebhookEvent => ({
+  .transform(({ installation, repositories }): InstallationEvent => ({
     type: 'installation.created',
     githubInstallationId: installation.id,
     account: installation.account,
@@ -69,7 +42,7 @@ const created = z
 const statusChange = (
   type: 'installation.deleted' | 'installation.suspended' | 'installation.unsuspended',
 ) =>
-  installationOnly.transform(({ installation }): WebhookEvent => ({
+  installationOnly.transform(({ installation }): InstallationEvent => ({
     type,
     githubInstallationId: installation.id,
   }));
@@ -82,7 +55,7 @@ const repositoriesChanged = z
     // GitHub's schema does not promise an ID here.
     repositories_removed: z.array(z.object({ id: githubId.optional() })),
   })
-  .transform((payload): WebhookEvent => {
+  .transform((payload): InstallationEvent => {
     const removedIds = payload.repositories_removed.flatMap(({ id }) =>
       id === undefined ? [] : [id],
     );
@@ -100,10 +73,10 @@ const repositoriesChanged = z
   });
 
 // Maps, because looking up "constructor" in a plain object would find something.
-const schemas = new Map<string, Map<string, z.ZodType<WebhookEvent>>>([
+const schemas = new Map<string, Map<string, z.ZodType<InstallationEvent>>>([
   [
     'installation',
-    new Map<string, z.ZodType<WebhookEvent>>([
+    new Map<string, z.ZodType<InstallationEvent>>([
       ['created', created],
       ['deleted', statusChange('installation.deleted')],
       ['suspend', statusChange('installation.suspended')],
@@ -112,7 +85,7 @@ const schemas = new Map<string, Map<string, z.ZodType<WebhookEvent>>>([
   ],
   [
     'installation_repositories',
-    new Map<string, z.ZodType<WebhookEvent>>([
+    new Map<string, z.ZodType<InstallationEvent>>([
       ['added', repositoriesChanged],
       ['removed', repositoriesChanged],
     ]),
@@ -122,7 +95,7 @@ const schemas = new Map<string, Map<string, z.ZodType<WebhookEvent>>>([
 const withAction = z.object({ action: z.string() });
 
 /**
- * Turns a webhook into a {@link WebhookEvent}. Verify its signature first.
+ * Turns a webhook into a {@link InstallationEvent}. Verify its signature first.
  * @param eventName The X-GitHub-Event header.
  */
 export function parseWebhook(eventName: string, body: Buffer): ParsedWebhook {
