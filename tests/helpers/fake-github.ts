@@ -1,11 +1,27 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /** The format GitHub uses for the key files it generates. */
 export function makePrivateKey(): string {
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   return privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+}
+
+/** Worker settings for a made-up GitHub App. Call remove() to delete the key file. */
+export function fakeAppSettings(apiUrl: string) {
+  const directory = mkdtempSync(join(tmpdir(), 'reviewpilot-key-'));
+  const file = join(directory, 'key.pem');
+  writeFileSync(file, makePrivateKey(), { mode: 0o600 });
+  return {
+    env: { GITHUB_APP_ID: '42', GITHUB_PRIVATE_KEY_FILE: file, GITHUB_API_URL: apiUrl },
+    remove: () => {
+      rmSync(directory, { recursive: true });
+    },
+  };
 }
 
 interface FakeReview {

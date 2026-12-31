@@ -37,7 +37,37 @@ const apiSchema = sharedSchema.extend({
   GITHUB_WEBHOOK_SECRET: z.string().min(32, 'expected at least 32 characters'),
 });
 
-export type WorkerEnv = z.infer<typeof sharedSchema>;
+// .env.example lists these without a value.
+const optional = (schema: z.ZodType<string, string>) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
+const workerSchema = sharedSchema
+  .extend({
+    GITHUB_APP_ID: optional(z.string().regex(/^\d+$/, 'expected a number')),
+    GITHUB_PRIVATE_KEY_FILE: optional(z.string()),
+    GITHUB_API_URL: z
+      .url({
+        // The token is sent to this address.
+        protocol: /^https?$/,
+        error: 'expected an https:// URL',
+      })
+      .refine(
+        (url) => /^(https:|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(url),
+        'expected an https:// URL',
+      )
+      .default('https://api.github.com'),
+  })
+  .superRefine((env, context) => {
+    const names = ['GITHUB_APP_ID', 'GITHUB_PRIVATE_KEY_FILE'] as const;
+    const missing = names.filter((name) => env[name] === undefined);
+    // A new checkout has no GitHub App yet, and the rest should still run.
+    if (env.NODE_ENV === 'development' && missing.length === names.length) return;
+    for (const name of missing) {
+      context.addIssue({ code: 'custom', path: [name], message: 'expected a value' });
+    }
+  });
+
+export type WorkerEnv = z.infer<typeof workerSchema>;
 export type ApiEnv = z.infer<typeof apiSchema>;
 
 /** Names each bad variable. Safe to log: it never contains a value. */
@@ -64,5 +94,9 @@ export function loadApiEnv(source: EnvSource): ApiEnv {
 }
 
 export function loadWorkerEnv(source: EnvSource): WorkerEnv {
-  return parse(sharedSchema, source);
+  return parse(workerSchema, source);
+}
+
+export function loadMigrationEnv(source: EnvSource): Pick<WorkerEnv, 'DATABASE_URL'> {
+  return parse(sharedSchema.pick({ DATABASE_URL: true }), source);
 }

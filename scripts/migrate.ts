@@ -1,10 +1,10 @@
 // Applies database migrations: `pnpm db:migrate`.
-import { EnvError, loadWorkerEnv } from '../packages/config/src/index.ts';
+import { EnvError, loadMigrationEnv } from '../packages/config/src/index.ts';
 import { migrateDatabase } from '../packages/db/src/index.ts';
 import { describeError } from '../packages/runtime/src/index.ts';
 
 try {
-  await migrateDatabase(loadWorkerEnv(process.env).DATABASE_URL);
+  await migrateDatabase(loadMigrationEnv(process.env).DATABASE_URL);
   console.log('Database is up to date');
 } catch (error) {
   if (error instanceof EnvError) {

@@ -249,6 +249,9 @@ importers:
       '@reviewpilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@reviewpilot/github':
+        specifier: workspace:*
+        version: link:../../packages/github
       '@reviewpilot/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime

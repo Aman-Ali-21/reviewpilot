@@ -5,7 +5,7 @@ import type { Logger } from 'pino';
 
 export type ReviewOutcome =
   | { status: 'completed'; githubReviewId: number }
-  | { status: 'skipped'; reason: string }
+  | { status: 'skipped' | 'cancelled'; reason: string }
   /** The pull request has a newer commit. */
   | { status: 'outdated'; currentSha: string }
   /** The run was cancelled or taken over, so its state is no longer ours to change. */
@@ -50,7 +50,8 @@ export function createRunProcessor(options: ProcessorOptions) {
         await database.finishRun(run, 'completed', { githubReviewId: outcome.githubReviewId });
         break;
       case 'skipped':
-        await database.finishRun(run, 'skipped', { reason: outcome.reason });
+      case 'cancelled':
+        await database.finishRun(run, outcome.status, { reason: outcome.reason });
         break;
       case 'outdated': {
         const next = await database.replaceRun(run, outcome.currentSha);

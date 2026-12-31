@@ -1,6 +1,6 @@
 # ReviewPilot: Phase 2 plan
 
-Status: **approved**. Tasks 1 to 4 are done.
+Status: **approved**. Tasks 1 to 5 are done.
 Source of truth: the ReviewPilot build guide. Versions, GitHub docs and BullMQ docs checked 2026-12-31.
 Tasks 1 to 6 do not need the real GitHub App. Task 7 does, and so does [Task 6 of Phase 1](../PLAN.md),
 which is still open.

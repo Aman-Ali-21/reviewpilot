@@ -1,16 +1,19 @@
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { freePort, killStartedApps, startApp } from '../../../tests/helpers/app-process.ts';
+import { fakeAppSettings } from '../../../tests/helpers/fake-github.ts';
 
 const startWorker = (env: Record<string, string>) =>
   startApp(new URL('./main.ts', import.meta.url), env);
 
 describe('the worker process', () => {
   let redis: StartedRedisContainer | undefined;
+  const app = fakeAppSettings('http://127.0.0.1:1');
 
   afterEach(killStartedApps);
 
   afterAll(async () => {
+    app.remove();
     await redis?.stop();
   });
 
@@ -25,6 +28,7 @@ describe('the worker process', () => {
   it('waits for Redis, becomes ready when it appears, and stops cleanly on SIGTERM', async () => {
     const port = await freePort();
     const worker = startWorker({
+      ...app.env,
       DATABASE_URL: 'postgresql://user:pg-secret@127.0.0.1:1/app',
       REDIS_URL: `redis://:redis-secret@127.0.0.1:${String(port)}`,
     });

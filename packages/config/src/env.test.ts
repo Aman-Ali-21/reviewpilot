@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, loadApiEnv, loadWorkerEnv } from './env.ts';
+import { EnvError, loadApiEnv, loadMigrationEnv, loadWorkerEnv } from './env.ts';
 
 const valid = {
   NODE_ENV: 'production',
@@ -80,8 +80,10 @@ describe('loadApiEnv', () => {
 });
 
 describe('loadWorkerEnv', () => {
+  const worker = { ...valid, GITHUB_APP_ID: '42', GITHUB_PRIVATE_KEY_FILE: '/run/key.pem' };
+
   it('ignores API settings, even invalid ones', () => {
-    const env = loadWorkerEnv({ ...valid, API_PORT: 'abc', GITHUB_WEBHOOK_SECRET: '' });
+    const env = loadWorkerEnv({ ...worker, API_PORT: 'abc', GITHUB_WEBHOOK_SECRET: '' });
     expect(env).not.toHaveProperty('API_PORT');
     expect(env).not.toHaveProperty('GITHUB_WEBHOOK_SECRET');
     expect(env.REDIS_URL).toBe(valid.REDIS_URL);
@@ -91,5 +93,46 @@ describe('loadWorkerEnv', () => {
     const error = errorFrom(() => loadWorkerEnv({}));
     expect(error.message).toContain('DATABASE_URL: missing');
     expect(error.message).toContain('REDIS_URL: missing');
+  });
+
+  it('uses the public GitHub API unless told otherwise', () => {
+    expect(loadWorkerEnv(worker).GITHUB_API_URL).toBe('https://api.github.com');
+    const local = { ...worker, GITHUB_API_URL: 'http://127.0.0.1:4000' };
+    expect(loadWorkerEnv(local).GITHUB_API_URL).toBe('http://127.0.0.1:4000');
+  });
+
+  it('needs no GitHub App in development, where .env.example leaves it empty', () => {
+    const empty = { GITHUB_APP_ID: '', GITHUB_PRIVATE_KEY_FILE: '' };
+    const env = loadWorkerEnv({ ...valid, ...empty, NODE_ENV: 'development' });
+    expect(env.GITHUB_APP_ID).toBeUndefined();
+    expect(env.GITHUB_PRIVATE_KEY_FILE).toBeUndefined();
+    const error = errorFrom(() => loadWorkerEnv({ ...valid, NODE_ENV: 'production' }));
+    expect(error.message).toContain('GITHUB_APP_ID: missing');
+    expect(error.message).toContain('GITHUB_PRIVATE_KEY_FILE: missing');
+  });
+
+  it('rejects half a GitHub App, even in development', () => {
+    const half = { ...valid, NODE_ENV: 'development', GITHUB_APP_ID: '42' };
+    expect(errorFrom(() => loadWorkerEnv(half)).message).toContain(
+      'GITHUB_PRIVATE_KEY_FILE: missing',
+    );
+  });
+
+  it.each([
+    ['GITHUB_APP_ID', 'secret-id'],
+    ['GITHUB_API_URL', 'http://secret.example.com'],
+    ['GITHUB_API_URL', 'http://localhost.secret.example.com'],
+    ['GITHUB_API_URL', 'file:///secret'],
+  ])('rejects a malformed %s without revealing its value (%s)', (name, value) => {
+    const { message } = errorFrom(() => loadWorkerEnv({ ...worker, [name]: value }));
+    expect(message).toContain(`${name}: invalid`);
+    expect(message).not.toContain('secret');
+  });
+});
+
+describe('loadMigrationEnv', () => {
+  it('needs only the database', () => {
+    const { DATABASE_URL } = valid;
+    expect(loadMigrationEnv({ DATABASE_URL })).toEqual({ DATABASE_URL });
   });
 });

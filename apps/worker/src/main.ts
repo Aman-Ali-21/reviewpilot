@@ -1,17 +1,21 @@
 import { EnvError, loadWorkerEnv, type WorkerEnv } from '@reviewpilot/config';
 import { createDatabase } from '@reviewpilot/db';
+import { createGitHubClient, readPrivateKey } from '@reviewpilot/github';
 import {
   connectRedis,
   consumeRuns,
   createRunQueue,
   describeError,
   handleShutdown,
+  type RunConsumer,
 } from '@reviewpilot/runtime';
 import { pino } from 'pino';
 import { createRunProcessor } from './process-run.ts';
 import { repeat } from './repeat.ts';
+import { createReviewer } from './review.ts';
 
 const DEPENDENCY_TIMEOUT_MS = 2_000;
+const GITHUB_TIMEOUT_MS = 10_000;
 const CONCURRENCY = 2;
 const SWEEP_INTERVAL_MS = 60_000;
 // Leaves the API time to add the job itself.
@@ -49,17 +53,23 @@ function start(env: WorkerEnv): void {
       log.warn({ runId, error: describeError(error) }, 'run not queued yet');
     });
   };
-  const consumer = consumeRuns({
-    ...queueOptions,
-    concurrency: CONCURRENCY,
-    process: createRunProcessor({
-      database,
-      // Posting the comment arrives in Task 5.
-      review: () => Promise.resolve({ status: 'skipped', reason: 'not_implemented' }),
-      addToQueue,
-      log,
-    }),
-  });
+  let consumer: RunConsumer | undefined;
+  if (env.GITHUB_APP_ID !== undefined && env.GITHUB_PRIVATE_KEY_FILE !== undefined) {
+    const github = createGitHubClient({
+      appId: env.GITHUB_APP_ID,
+      privateKey: readPrivateKey(env.GITHUB_PRIVATE_KEY_FILE),
+      apiUrl: env.GITHUB_API_URL,
+      timeoutMs: GITHUB_TIMEOUT_MS,
+    });
+    const review = createReviewer({ github, database });
+    consumer = consumeRuns({
+      ...queueOptions,
+      concurrency: CONCURRENCY,
+      process: createRunProcessor({ database, review, addToQueue, log }),
+    });
+  } else {
+    log.warn('no GitHub App is configured, so runs stay in the queue');
+  }
 
   // A run can lose its job: the API may stop before adding it, or Redis may be down. Adding
   // a job that already exists changes nothing, so this needs no check of its own.
@@ -78,7 +88,7 @@ function start(env: WorkerEnv): void {
   handleShutdown({
     log,
     close: async () => {
-      await Promise.all([consumer.close(), queue.close(), sweep.stop()]);
+      await Promise.all([consumer?.close(), queue.close(), sweep.stop()]);
       redis.close();
       await database.close();
     },
