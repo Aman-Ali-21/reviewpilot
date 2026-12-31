@@ -55,3 +55,10 @@ already succeeded is recognised and changes nothing.
 3. Redeliver anything that failed with 401 in between.
 
 Do this at once if the secret was ever shared, for example in a chat or a screenshot.
+
+## Docker Desktop does not start on Windows
+
+If Docker's error mentions `docker-secrets-engine\engine.sock`, a socket file was left behind when Docker
+stopped suddenly. **Do not choose "Reset to factory defaults"**: it deletes the data of every project.
+Quit Docker Desktop, rename the folder `%LOCALAPPDATA%\docker-secrets-engine`, and start Docker again. It
+creates a new folder.
