@@ -1,6 +1,6 @@
 # ReviewPilot: Phase 2 plan
 
-Status: **approved**. Tasks 1 to 3 are done.
+Status: **approved**. Tasks 1 to 4 are done.
 Source of truth: the ReviewPilot build guide. Versions, GitHub docs and BullMQ docs checked 2026-12-31.
 Tasks 1 to 6 do not need the real GitHub App. Task 7 does, and so does [Task 6 of Phase 1](../PLAN.md),
 which is still open.
@@ -50,11 +50,12 @@ Tasks 1 to 6 use a fake GitHub, so they need nothing after approval.
 
 New dependencies, all from the guide's stack:
 
-| Package             | Version | Used by            |
-| ------------------- | ------- | ------------------ |
-| `bullmq`            | 6.9.8   | `packages/runtime` |
-| `@octokit/core`     | 7.0.8   | `packages/github`  |
-| `@octokit/auth-app` | 8.3.1   | `packages/github`  |
+| Package                  | Version | Used by            |
+| ------------------------ | ------- | ------------------ |
+| `bullmq`                 | 6.9.8   | `packages/runtime` |
+| `@octokit/core`          | 7.0.8   | `packages/github`  |
+| `@octokit/auth-app`      | 8.3.1   | `packages/github`  |
+| `@octokit/request-error` | 7.1.2   | `packages/github`  |
 
 BullMQ released 6.9.11 yesterday. This project only accepts versions older than one day, so the version
 is checked again when Task 3 starts.
@@ -71,7 +72,7 @@ down the API still answers 202, because the run is saved.
 | ---------------------------------------------------------------- | ----------------------------------------------- |
 | 1. Move the run from `queued` to `running`, counting the attempt | Stop: it was cancelled or is already final      |
 | 2. Fetch the pull request; its latest commit must be the run's   | `cancelled`: a newer commit has its own run     |
-| 3. The pull request is open                                      | `skipped`                                       |
+| 3. The pull request is open                                      | `cancelled`, so reopening it creates a new run  |
 | 4. Fetch the changed files and find the first added line         | `skipped`: only deletions, binary or huge files |
 | 5. Look for this commit's marker in the App's own reviews        | `completed`: it was already posted              |
 | 6. Check that the run was not cancelled meanwhile                | Stop                                            |
@@ -134,14 +135,15 @@ One at a time, as in Phase 1. Each reaches `main` only after CI passes on its br
 
 ### Task 4: The GitHub client
 
-- **Files:** `packages/github/src/client.ts`, `packages/config/src/env.ts`, `tests/helpers/fake-github.ts`
+- **Files:** `packages/github/src/client.ts`, `packages/github/src/private-key.ts`,
+  `tests/helpers/fake-github.ts`
 - **Tests first, against a fake GitHub over HTTP:** token scope, pagination, timeouts, primary and
   secondary rate limits, and which errors are temporary. Responses are validated with Zod.
 - **Accept:** no token, key or source code appears in logs or errors.
 
 ### Task 5: Posting the comment
 
-- **Files:** `apps/worker/src/process-run.ts`, `apps/worker/src/main.ts`
+- **Files:** `apps/worker/src/review.ts`, `apps/worker/src/main.ts`, `packages/config/src/env.ts`
 - **Tests first:** every row of the worker table in section 4; a marker written by another user is
   ignored; the worker is killed right after GitHub accepts the review, and no second review appears.
 - **Accept:** a test goes from a signed webhook to a review on the fake GitHub, using the real API and
