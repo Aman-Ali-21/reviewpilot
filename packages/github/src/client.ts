@@ -1,6 +1,6 @@
 import { createAppAuth } from '@octokit/auth-app';
 import { Octokit } from '@octokit/core';
-import { ReviewError, type ChangedFile } from '@reviewpilot/core';
+import { ReviewError, type ChangedFile, type RepositoryRef } from '@reviewpilot/core';
 import { z } from 'zod';
 import { toReviewError } from './errors.ts';
 
@@ -28,6 +28,8 @@ export interface GitHubClient {
   findOwnReview(ref: PullRequestRef, text: string): Promise<number | undefined>;
   /** Posts the summary and comments in one request, so either all of it appears or none. */
   postReview(ref: PullRequestRef, review: NewReview): Promise<number>;
+  /** Every repository the installation can access. Throws if the list is not complete. */
+  listRepositories(githubInstallationId: number): Promise<RepositoryRef[]>;
 }
 
 export interface GitHubClientOptions {
@@ -44,6 +46,10 @@ const pullRequestSchema = z.object({
   head: z.object({ sha: z.string() }),
 });
 const filesSchema = z.array(z.object({ filename: z.string(), patch: z.string().optional() }));
+const repositoriesSchema = z.object({
+  total_count: z.int().nonnegative(),
+  repositories: z.array(z.object({ id: z.int().positive(), full_name: z.string() })),
+});
 const reviewSchema = z.object({ id: z.int().positive() });
 const reviewsSchema = z.array(
   // The user is null when the account was deleted.
@@ -172,6 +178,29 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         },
       );
       return id;
+    },
+
+    async listRepositories(installationId) {
+      const getToken = () =>
+        auth({ type: 'installation', installationId, permissions: { metadata: 'read' } });
+      const found = new Map<number, RepositoryRef>();
+      for (let page = 1; ; page += 1) {
+        const { total_count, repositories } = await send(
+          repositoriesSchema,
+          getToken,
+          'GET /installation/repositories',
+          { per_page: PAGE_SIZE, page },
+        );
+        for (const { id, full_name } of repositories) {
+          found.set(id, { githubRepositoryId: id, fullName: full_name });
+        }
+        if (repositories.length === PAGE_SIZE) continue;
+        // The list can shift between pages. Missing one would delete its data.
+        if (found.size !== total_count) {
+          throw new ReviewError('github_incomplete_list', { temporary: true });
+        }
+        return [...found.values()];
+      }
     },
   };
 }

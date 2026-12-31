@@ -77,7 +77,6 @@ describe('review runs', () => {
         githubInstallationId: 10,
         account: 'octo-org',
         repositories: [{ githubRepositoryId: 1, fullName: 'octo-org/web' }],
-        listIncomplete: false,
       },
     );
   });

@@ -1,8 +1,14 @@
-import type { InstallationEvent, PullRequestEvent } from '@reviewpilot/core';
+import type { InstallationEvent, PullRequestEvent, RepositoryRef } from '@reviewpilot/core';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import type { Delivery } from './deliveries.ts';
-import { applyInstallationEvent, type ApplyResult } from './installations.ts';
+import { deleteOldDeliveries, type Delivery } from './deliveries.ts';
+import {
+  applyInstallationEvent,
+  listInstallationsToSync,
+  replaceRepositories,
+  type ApplyResult,
+  type InstallationToSync,
+} from './installations.ts';
 import {
   claimRun,
   createReviewRun,
@@ -54,6 +60,15 @@ export interface Database {
   replaceRun(run: ClaimedRun, currentSha: string): Promise<{ runId: number | undefined }>;
   /** Runs that should have a job in the queue. */
   listUnfinishedRuns(olderThanSeconds: number): Promise<number[]>;
+  /** Installations whose repository list must be fetched from GitHub. */
+  listInstallationsToSync(limit: number): Promise<InstallationToSync[]>;
+  /** Returns false, and changes nothing, if an event changed the installation meanwhile. */
+  replaceRepositories(
+    installation: InstallationToSync,
+    list: readonly RepositoryRef[],
+  ): Promise<boolean>;
+  /** Returns how many were deleted. */
+  deleteOldDeliveries(days: number): Promise<number>;
   /** Safe to call more than once. */
   close(): Promise<void>;
 }
@@ -87,6 +102,9 @@ export function createDatabase(options: DatabaseOptions): Database {
     finishRun: (run, status, details) => finishRun(db, run, status, details),
     replaceRun: (run, currentSha) => replaceRun(db, run, currentSha),
     listUnfinishedRuns: (olderThanSeconds) => listUnfinishedRuns(db, olderThanSeconds),
+    listInstallationsToSync: (limit) => listInstallationsToSync(db, limit),
+    replaceRepositories: (installation, list) => replaceRepositories(db, installation, list),
+    deleteOldDeliveries: (days) => deleteOldDeliveries(db, days),
     close() {
       closing ??= pool.end();
       return closing;

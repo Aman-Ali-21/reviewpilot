@@ -15,6 +15,13 @@
       "when": 1798715302016,
       "tag": "0001_review_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798717195741,
+      "tag": "0002_installation_revision",
+      "breakpoints": true
     }
   ]
 }

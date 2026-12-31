@@ -3,8 +3,8 @@
 A GitHub App that reviews pull requests and posts a few accurate, useful inline comments.
 Precision beats volume: a noisy reviewer gets uninstalled.
 
-> **Status: Phase 1, GitHub App and webhooks.** ReviewPilot records where it is installed. It does not
-> review code yet.
+> **Status: Phase 2, queue and test comment.** ReviewPilot can post a fixed test comment on a pull
+> request. It does not review code yet.
 
 ## Run it locally
 

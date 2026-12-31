@@ -18,7 +18,9 @@ describe('the GitHub client', () => {
 
   const connect = (apiUrl = github.url) =>
     createGitHubClient({ appId: '42', privateKey, apiUrl, timeoutMs: 300 });
-  async function failure(action = client.getPullRequest(ref)): Promise<ReviewError> {
+  async function failure(
+    action: Promise<unknown> = client.getPullRequest(ref),
+  ): Promise<ReviewError> {
     const error: unknown = await action.then(
       () => undefined,
       (reason: unknown) => reason,
@@ -71,6 +73,29 @@ describe('the GitHub client', () => {
       event: 'COMMENT',
       body: 'Summary',
       comments: [{ path: 'src/a.ts', line: 12, side: 'RIGHT', body: 'Hello' }],
+    });
+  });
+
+  it.each([0, 100, 230])(
+    'lists all %i repositories, with a token that can only read names',
+    async (count) => {
+      github.state.repositories = Array.from({ length: count }, (_, i) => ({
+        id: i + 1,
+        full_name: `octo-org/${String(i)}`,
+      }));
+      const list = await client.listRepositories(5001);
+      expect(list).toHaveLength(count);
+      expect(github.state.tokenRequests).toEqual([{ permissions: { metadata: 'read' } }]);
+    },
+  );
+
+  it('refuses a repository list that is not complete', async () => {
+    const body = { total_count: 2, repositories: [{ id: 1, full_name: 'octo-org/web' }] };
+    github.state.intercept = (request) =>
+      request.startsWith('GET /installation') ? { status: 200, body } : undefined;
+    expect(await failure(client.listRepositories(5001))).toMatchObject({
+      reason: 'github_incomplete_list',
+      temporary: true,
     });
   });
 

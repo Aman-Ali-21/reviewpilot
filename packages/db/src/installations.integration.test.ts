@@ -9,13 +9,12 @@ const web = { githubRepositoryId: 1, fullName: 'octo-org/web' };
 const api = { githubRepositoryId: 2, fullName: 'octo-org/api' };
 const docs = { githubRepositoryId: 3, fullName: 'octo-org/docs' };
 
-function created(id: number, repositories: RepositoryRef[], listIncomplete = false) {
+function created(id: number, repositories: RepositoryRef[]) {
   return {
     type: 'installation.created',
     githubInstallationId: id,
     account: 'octo-org',
     repositories,
-    listIncomplete,
   } satisfies InstallationEvent;
 }
 
@@ -51,6 +50,14 @@ describe('applyInstallationEvent', () => {
   const needsSync = () => column('SELECT needs_sync AS value FROM installations');
   const suspended = () => column('SELECT suspended_at IS NOT NULL AS value FROM installations');
 
+  const onlyInstallation = async () => {
+    const [installation] = await database.listInstallationsToSync(10);
+    if (!installation) throw new Error('Expected an installation to sync');
+    return installation;
+  };
+  const synced = async (list: RepositoryRef[]) =>
+    database.replaceRepositories(await onlyInstallation(), list);
+
   beforeAll(async () => {
     // Keep this image the same as docker-compose.yml.
     container = await new PostgreSqlContainer('postgres:18.7-alpine').start();
@@ -73,7 +80,8 @@ describe('applyInstallationEvent', () => {
   it('stores an installation with its repositories', async () => {
     expect(await apply(created(10, [web, api]))).toBe('applied');
     expect(await repositoryNames()).toEqual(['octo-org/api', 'octo-org/web']);
-    expect(await needsSync()).toEqual([false]);
+    // An event about another repository may have come too early, so the list is checked once.
+    expect(await needsSync()).toEqual([true]);
   });
 
   it('adds, renames and removes repositories', async () => {
@@ -99,6 +107,8 @@ describe('applyInstallationEvent', () => {
 
   it('marks an incomplete list, deletes nothing, and keeps the mark', async () => {
     await apply(created(10, [web]));
+    await synced([web]);
+    expect(await needsSync()).toEqual([false]);
     await apply(changed(10, { listIncomplete: true }));
     expect(await repositoryNames()).toEqual(['octo-org/web']);
     expect(await needsSync()).toEqual([true]);
@@ -174,5 +184,44 @@ describe('applyInstallationEvent', () => {
     }));
     expect(await apply(created(10, many))).toBe('applied');
     expect(await column('SELECT count(*)::int AS value FROM repositories')).toEqual([25_000]);
+  });
+
+  it("makes the list equal to GitHub's, without touching other installations", async () => {
+    await apply(created(20, [docs]));
+    await synced([docs]);
+    await apply(created(10, [web, api]));
+    const renamed = { ...web, fullName: 'octo-org/site' };
+    expect(await synced([renamed, { githubRepositoryId: 4, fullName: 'octo-org/new' }])).toBe(true);
+    expect(await repositoryNames()).toEqual(['octo-org/docs', 'octo-org/new', 'octo-org/site']);
+    expect(await database.listInstallationsToSync(10)).toEqual([]);
+  });
+
+  it('accepts an empty list', async () => {
+    await apply(created(10, [web]));
+    expect(await synced([])).toBe(true);
+    expect(await repositoryNames()).toEqual([]);
+  });
+
+  it('does not use a list that was fetched before the latest event', async () => {
+    await apply(created(10, [web]));
+    const installation = await onlyInstallation();
+    await apply(changed(10, { added: [api] }));
+    expect(await database.replaceRepositories(installation, [web])).toBe(false);
+    expect(await repositoryNames()).toEqual(['octo-org/api', 'octo-org/web']);
+    expect(await needsSync()).toEqual([true]);
+  });
+
+  it('does not sync a suspended installation', async () => {
+    await apply(created(10, [web]));
+    await apply({ type: 'installation.suspended', githubInstallationId: 10 });
+    expect(await database.listInstallationsToSync(10)).toEqual([]);
+  });
+
+  it('deletes only old delivery records', async () => {
+    await apply(created(10, []), 'old');
+    await pool.query("UPDATE webhook_deliveries SET received_at = now() - interval '31 days'");
+    await apply(changed(10, {}), 'new');
+    expect(await database.deleteOldDeliveries(30)).toBe(1);
+    expect(await deliveryIds()).toEqual(['new']);
   });
 });

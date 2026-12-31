@@ -10,6 +10,7 @@ import {
   type RunConsumer,
 } from '@reviewpilot/runtime';
 import { pino } from 'pino';
+import { deleteOldData, syncRepositories } from './maintenance.ts';
 import { createRunProcessor } from './process-run.ts';
 import { repeat } from './repeat.ts';
 import { createReviewer } from './review.ts';
@@ -18,6 +19,8 @@ const DEPENDENCY_TIMEOUT_MS = 2_000;
 const GITHUB_TIMEOUT_MS = 10_000;
 const CONCURRENCY = 2;
 const SWEEP_INTERVAL_MS = 60_000;
+const SYNC_INTERVAL_MS = 60_000;
+const CLEANUP_INTERVAL_MS = 60 * 60_000;
 // Leaves the API time to add the job itself.
 const SWEEP_AFTER_SECONDS = 30;
 
@@ -54,6 +57,7 @@ function start(env: WorkerEnv): void {
     });
   };
   let consumer: RunConsumer | undefined;
+  const tasks = [repeat('cleanup', CLEANUP_INTERVAL_MS, () => deleteOldData(database, log), log)];
   if (env.GITHUB_APP_ID !== undefined && env.GITHUB_PRIVATE_KEY_FILE !== undefined) {
     const github = createGitHubClient({
       appId: env.GITHUB_APP_ID,
@@ -67,6 +71,9 @@ function start(env: WorkerEnv): void {
       concurrency: CONCURRENCY,
       process: createRunProcessor({ database, review, addToQueue, log }),
     });
+    tasks.push(
+      repeat('sync', SYNC_INTERVAL_MS, () => syncRepositories(database, github, log), log),
+    );
   } else {
     log.warn('no GitHub App is configured, so runs stay in the queue');
   }
@@ -74,21 +81,23 @@ function start(env: WorkerEnv): void {
   // A run can lose its job: the API may stop before adding it, or Redis may be down. Adding
   // a job that already exists changes nothing, so this needs no check of its own.
   // While Redis is down, add() waits, so the jobs are there as soon as Redis is.
-  const sweep = repeat(
-    'sweep',
-    SWEEP_INTERVAL_MS,
-    async () => {
-      for (const runId of await database.listUnfinishedRuns(SWEEP_AFTER_SECONDS)) {
-        await queue.add(runId);
-      }
-    },
-    log,
+  tasks.push(
+    repeat(
+      'sweep',
+      SWEEP_INTERVAL_MS,
+      async () => {
+        for (const runId of await database.listUnfinishedRuns(SWEEP_AFTER_SECONDS)) {
+          await queue.add(runId);
+        }
+      },
+      log,
+    ),
   );
 
   handleShutdown({
     log,
     close: async () => {
-      await Promise.all([consumer?.close(), queue.close(), sweep.stop()]);
+      await Promise.all([consumer?.close(), queue.close(), ...tasks.map((task) => task.stop())]);
       redis.close();
       await database.close();
     },

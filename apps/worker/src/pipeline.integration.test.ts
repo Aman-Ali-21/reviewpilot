@@ -50,6 +50,8 @@ describe('from webhook to comment', () => {
       { filename: 'logo.png' },
       { filename: 'src/a.ts', patch: '@@ -10,2 +10,3 @@\n context\n+added\n context' },
     ];
+    // The webhook also names octo-org/api, which GitHub no longer lists.
+    github.state.repositories = [{ id: 9001, full_name: 'octo-org/web' }];
     settings = fakeAppSettings(github.url);
     apiPort = await freePort();
     redisPort = await freePort();
@@ -97,6 +99,11 @@ describe('from webhook to comment', () => {
         comments: [{ path: 'src/a.ts', line: 11, side: 'RIGHT' }],
       },
     ]);
+
+    await vi.waitFor(async () => {
+      const { rows } = await pool.query('SELECT full_name FROM repositories');
+      expect(rows).toEqual([{ full_name: 'octo-org/web' }]);
+    }, 5_000);
 
     worker.sendSignal('SIGTERM');
     expect(await worker.exited).toEqual([0, null]);

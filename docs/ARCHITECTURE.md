@@ -1,18 +1,24 @@
 # Architecture
 
-## Today (Phase 1)
+## Today (Phase 2)
 
 ```mermaid
 flowchart LR
   GitHub -->|signed webhook| API[apps/api]
   Host[Browser or host] -->|/health, /ready| API
-  API -->|installations, deliveries| Postgres[(Postgres)]
-  API -->|ping| Redis[(Redis)]
-  Worker[apps/worker] -->|connects| Redis
+  API -->|installations, deliveries, runs| Postgres[(Postgres)]
+  API -->|run ID| Redis[(Redis queue)]
+  Redis --> Worker[apps/worker]
+  Worker -->|run state| Postgres
+  Worker -->|fixed test comment| GitHub
 ```
 
-ReviewPilot knows where it is installed. It does not react to pull requests, call GitHub, queue jobs or
-use a model yet.
+A pull request gets one fixed test comment. No model is involved yet, and this has only been tested
+against a fake GitHub so far.
+
+**Postgres is the source of truth, and the queue only says what to do next.** The API stores a run
+before it queues it, and the worker queues any unfinished run that has no job. So a crash or a Redis
+outage delays a run but does not lose it. The [Phase 2 plan](plans/phase-2.md) explains the design.
 
 ### A webhook, step by step
 
@@ -66,7 +72,7 @@ an adapter package and is passed in.
 | `packages/config`  | Zod                                  |
 | `packages/db`      | `core`, Drizzle, the Postgres client |
 | `packages/github`  | `core`, Zod; Octokit from Phase 2    |
-| `packages/runtime` | The Redis client                     |
+| `packages/runtime` | The Redis client, BullMQ             |
 | `apps/*`           | Any package                          |
 
 ESLint enforces the `core` row. The others are conventions checked in review.
@@ -99,4 +105,5 @@ stateDiagram-v2
   running --> skipped
 ```
 
-The rules are in `packages/core/src/run-state.ts`. Nothing uses them yet.
+The rules are in `packages/core/src/run-state.ts`. Each claim by a worker raises the run's attempt
+number, so a worker that was replaced can no longer change it.

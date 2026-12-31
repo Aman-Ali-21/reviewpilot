@@ -4,7 +4,7 @@ import type { GitHubClient } from '@reviewpilot/github';
 import type { ReviewOutcome } from './process-run.ts';
 
 export interface ReviewerOptions {
-  github: GitHubClient;
+  github: Omit<GitHubClient, 'listRepositories'>;
   database: Pick<Database, 'ownsRun'>;
 }
 

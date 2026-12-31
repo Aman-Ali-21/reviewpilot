@@ -25,6 +25,8 @@ export const installations = pgTable('installations', {
   suspendedAt: timestamp('suspended_at', { withTimezone: true }),
   /** The stored repository list may be out of date and must be fetched from GitHub again. */
   needsSync: boolean('needs_sync').notNull().default(false),
+  /** Goes up with every event that changes the list, so a fetched list that is too old is noticed. */
+  revision: integer('revision').notNull().default(0),
   createdAt: createdAt(),
 });
 

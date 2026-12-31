@@ -36,7 +36,6 @@ const created = z
     githubInstallationId: installation.id,
     account: installation.account,
     repositories: repositories ?? [],
-    listIncomplete: repositories === undefined,
   }));
 
 const statusChange = (

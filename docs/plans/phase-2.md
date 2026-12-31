@@ -1,6 +1,6 @@
 # ReviewPilot: Phase 2 plan
 
-Status: **approved**. Tasks 1 to 5 are done.
+Status: **approved**. Tasks 1 to 6 are done. Task 7 waits for the real GitHub App.
 Source of truth: the ReviewPilot build guide. Versions, GitHub docs and BullMQ docs checked 2026-12-31.
 Tasks 1 to 6 do not need the real GitHub App. Task 7 does, and so does [Task 6 of Phase 1](../PLAN.md),
 which is still open.
@@ -169,10 +169,11 @@ Phase 2 then ends with an explanation of the decisions and three interview-style
 
 ## 7. Risks and open questions
 
-| #   | Issue                                                                                         | Proposed answer                                                               | Before  |
-| --- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------- |
-| 1   | GitHub's docs name `line` and `side` for review comments but do not describe them there       | They are described for single comments. Confirm on the real pull request.     | Task 7  |
-| 2   | A repository whose installation event was missed is unknown, so its pull requests are ignored | Log it. The runbook says to reinstall. Automated redelivery comes in Phase 3. | Phase 3 |
-| 3   | Pushing many commits quickly posts a review for each one that finishes                        | Wait a short time before starting a run, once reviews cost money              | Phase 3 |
-| 4   | A new prompt version could repeat comments on the same commit                                 | Fingerprints, when real findings exist                                        | Phase 3 |
-| 5   | GitHub lists at most 3,000 files for a pull request                                           | Irrelevant for a test comment; size limits come with real reviews             | Phase 3 |
+| #   | Issue                                                                                         | Proposed answer                                                                                                                | Before  |
+| --- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| 1   | GitHub's docs name `line` and `side` for review comments but do not describe them there       | They are described for single comments. Confirm on the real pull request.                                                      | Task 7  |
+| 2   | A repository whose installation event was missed is unknown, so its pull requests are ignored | Log it. The runbook says to reinstall. Automated redelivery comes in Phase 3.                                                  | Phase 3 |
+| 3   | Pushing many commits quickly posts a review for each one that finishes                        | Wait a short time before starting a run, once reviews cost money                                                               | Phase 3 |
+| 4   | A new prompt version could repeat comments on the same commit                                 | Fingerprints, when real findings exist                                                                                         | Phase 3 |
+| 5   | GitHub lists at most 3,000 files for a pull request                                           | Irrelevant for a test comment; size limits come with real reviews                                                              | Phase 3 |
+| 6   | An uninstall whose webhook was missed leaves data behind, and its sync fails every minute     | Fixed by automated redelivery. Not deleted on a 404, because a wrong App ID gives the same answer and would delete everything. | Phase 3 |

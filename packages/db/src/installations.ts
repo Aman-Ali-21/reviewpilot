@@ -1,5 +1,5 @@
 import type { InstallationEvent, RepositoryRef } from '@reviewpilot/core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { forgetDelivery, recordDelivery, type Delivery, type Transaction } from './deliveries.ts';
 import { installations, repositories } from './schema.ts';
@@ -10,6 +10,8 @@ export type ApplyResult =
   | 'duplicate'
   /** Nothing changed or was recorded, so the event can still be redelivered. */
   | 'unknown_installation';
+
+const nextRevision = sql`${installations.revision} + 1`;
 
 /** Records the delivery and applies its event together: either both happen or neither does. */
 export function applyInstallationEvent(
@@ -42,17 +44,80 @@ export function applyInstallationEvent(
   });
 }
 
+export interface InstallationToSync {
+  githubInstallationId: number;
+  revision: number;
+}
+
+/** In random order, so that installations which keep failing do not hold up the others. */
+export function listInstallationsToSync(
+  db: NodePgDatabase,
+  limit: number,
+): Promise<InstallationToSync[]> {
+  return db
+    .select({
+      githubInstallationId: installations.githubInstallationId,
+      revision: installations.revision,
+    })
+    .from(installations)
+    .where(and(installations.needsSync, isNull(installations.suspendedAt)))
+    .orderBy(sql`random()`)
+    .limit(limit);
+}
+
+/**
+ * Makes the stored list equal to GitHub's. Returns false, and changes nothing, if an event
+ * changed the installation after `installation` was read, because the list may be older.
+ */
+export function replaceRepositories(
+  db: NodePgDatabase,
+  installation: InstallationToSync,
+  list: readonly RepositoryRef[],
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ id: installations.id })
+      .from(installations)
+      .where(
+        and(
+          eq(installations.githubInstallationId, installation.githubInstallationId),
+          eq(installations.revision, installation.revision),
+        ),
+      )
+      .for('update');
+    if (!current) return false;
+
+    const ids = sql.param(list.map((repository) => repository.githubRepositoryId));
+    await tx
+      .delete(repositories)
+      .where(
+        and(
+          eq(repositories.installationId, current.id),
+          sql`${repositories.githubRepositoryId} <> ALL(${ids}::bigint[])`,
+        ),
+      );
+    await saveRepositories(tx, current.id, list);
+    await tx
+      .update(installations)
+      .set({ needsSync: false })
+      .where(eq(installations.id, current.id));
+    return true;
+  });
+}
+
 async function createInstallation(
   tx: Transaction,
   event: Extract<InstallationEvent, { type: 'installation.created' }>,
 ): Promise<void> {
-  const values = { account: event.account, needsSync: event.listIncomplete };
+  // GitHub may leave out the list, and an event about a repository added since then may have
+  // arrived first and been ignored. So the list is always fetched once.
+  const values = { account: event.account, needsSync: true };
   const [installation] = await tx
     .insert(installations)
     .values({ githubInstallationId: event.githubInstallationId, ...values })
     .onConflictDoUpdate({
       target: installations.githubInstallationId,
-      set: { ...values, suspendedAt: null },
+      set: { ...values, suspendedAt: null, revision: nextRevision },
     })
     .returning({ id: installations.id });
   if (!installation) throw new Error('Postgres did not return the stored installation');
@@ -90,9 +155,10 @@ async function updateInstallation(
         );
       await saveRepositories(tx, id, event.added);
       // Only a full fetch from GitHub may clear the mark, so it is never set to false here.
-      if (event.listIncomplete) {
-        await tx.update(installations).set({ needsSync: true }).where(thisInstallation);
-      }
+      await tx
+        .update(installations)
+        .set({ revision: nextRevision, ...(event.listIncomplete ? { needsSync: true } : {}) })
+        .where(thisInstallation);
       return;
   }
 }

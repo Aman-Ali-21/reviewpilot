@@ -30,7 +30,6 @@ describe('parseWebhook: supported events', () => {
         githubInstallationId: 5001,
         account: 'octo-org',
         repositories: [web, api],
-        listIncomplete: false,
       },
     ],
     ['installation', 'deleted', { type: 'installation.deleted', githubInstallationId: 5001 }],
@@ -77,7 +76,7 @@ describe('parseWebhook: incomplete information', () => {
     const payload = fixture('installation.created');
     delete payload['repositories'];
     expect(parse('installation', payload)).toMatchObject({
-      event: { repositories: [], listIncomplete: true },
+      event: { repositories: [] },
     });
   });
 
