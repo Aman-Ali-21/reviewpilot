@@ -3,8 +3,8 @@
 A GitHub App that reviews pull requests and posts a few accurate, useful inline comments.
 Precision beats volume: a noisy reviewer gets uninstalled.
 
-> **Status: Phase 0, foundations.** The API, worker, database and queue services run, but
-> ReviewPilot does not receive GitHub events or review code yet.
+> **Status: Phase 1, GitHub App and webhooks.** ReviewPilot records where it is installed. It does not
+> review code yet.
 
 ## Run it locally
 
@@ -52,5 +52,6 @@ Press Ctrl+C to stop the apps. `pnpm services:down` stops Postgres and Redis and
 ## More
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Runbook](docs/runbook.md)
 - [Current plan](docs/PLAN.md)
 - [Decision records](docs/adr/)

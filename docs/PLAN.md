@@ -24,10 +24,10 @@ Not in Phase 1: reacting to pull requests, calling the GitHub API, queue jobs, c
 
 Nothing is needed to start. Tasks 1 to 5 use test data. Task 6 needs:
 
-| #   | Item                                                                          |
-| --- | ----------------------------------------------------------------------------- |
-| A   | Approval to install `cloudflared`, which gives this PC a temporary public URL |
-| B   | A GitHub App, registered with the settings below                              |
+| #   | Item                                                                                           |
+| --- | ---------------------------------------------------------------------------------------------- |
+| A   | Nothing to install: smee.io forwards webhooks to this PC (Cloudflare's tunnel kept timing out) |
+| B   | A GitHub App, registered with the settings below                                               |
 
 **Settings for the App** (GitHub: Settings, Developer settings, GitHub Apps, New GitHub App):
 
@@ -35,7 +35,7 @@ Nothing is needed to start. Tasks 1 to 5 use test data. Task 6 needs:
 | ------------------------- | -------------------------------------------------------------- |
 | Name                      | Must be unique on GitHub, for example `reviewpilot-dev-aman`   |
 | Homepage URL              | `https://github.com/Aman-Ali-21/reviewpilot`                   |
-| Webhook URL               | The tunnel URL followed by `/webhooks/github`                  |
+| Webhook URL               | The smee.io address (see the runbook)                          |
 | Webhook secret            | The `GITHUB_WEBHOOK_SECRET` value from `.env`                  |
 | Repository permissions    | Contents: read. Pull requests: read and write. Metadata: read. |
 | Subscribe to events       | None yet. Installation events are always sent.                 |
@@ -141,7 +141,7 @@ gets its own branch, and reaches `main` only after CI passes on it.
 ### Task 6: Real GitHub App and docs
 
 - **Files:** `docs/runbook.md`, `docs/ARCHITECTURE.md`, `docs/adr/0002-webhook-processing.md`, `README.md`
-- **Steps:** start the tunnel, register the App, install it on one repository, add and remove a
+- **Steps:** start the forwarder, register the App, install it on one repository, add and remove a
   repository, redeliver one event from GitHub's page, then uninstall.
 - **Accept:** the database is right after every step, and the response times are recorded.
 

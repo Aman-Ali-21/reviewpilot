@@ -1,16 +1,39 @@
 # Architecture
 
-## Today (Phase 0)
+## Today (Phase 1)
 
 ```mermaid
 flowchart LR
-  Client[Browser or host] -->|/health, /ready| API[apps/api]
-  API -->|ping| Postgres[(Postgres)]
+  GitHub -->|signed webhook| API[apps/api]
+  Host[Browser or host] -->|/health, /ready| API
+  API -->|installations, deliveries| Postgres[(Postgres)]
   API -->|ping| Redis[(Redis)]
   Worker[apps/worker] -->|connects| Redis
 ```
 
-No GitHub events, tables, jobs or model calls exist yet.
+ReviewPilot knows where it is installed. It does not react to pull requests, call GitHub, queue jobs or
+use a model yet.
+
+### A webhook, step by step
+
+```mermaid
+sequenceDiagram
+  participant G as GitHub
+  participant A as API
+  participant P as Postgres
+  G->>A: POST /webhooks/github
+  A->>A: Check signature over the raw bytes
+  A->>A: Validate the content
+  A->>P: Begin, insert delivery ID
+  alt ID already stored
+    A-->>G: 200 duplicate
+  else new
+    A->>P: Apply the event, commit
+    A-->>G: 202 applied
+  end
+```
+
+[Decision record 2](adr/0002-webhook-processing.md) explains why.
 
 ## Target
 
