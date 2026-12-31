@@ -1,8 +1,9 @@
 # ReviewPilot: Phase 2 plan
 
-Status: **draft, waiting for approval**. No Phase 2 code is written yet.
+Status: **approved**. Task 1 is in progress.
 Source of truth: the ReviewPilot build guide. Versions, GitHub docs and BullMQ docs checked 2026-12-31.
-Phase 1 must finish first: [its Task 6](../PLAN.md) needs the real GitHub App.
+Tasks 1 to 6 do not need the real GitHub App. Task 7 does, and so does [Task 6 of Phase 1](../PLAN.md),
+which is still open.
 
 ## 1. Goal
 
