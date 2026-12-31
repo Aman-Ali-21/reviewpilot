@@ -10,10 +10,15 @@
   },
   "dependencies": {
     "@reviewpilot/config": "workspace:*",
+    "@reviewpilot/core": "workspace:*",
+    "@reviewpilot/db": "workspace:*",
     "@reviewpilot/runtime": "workspace:*",
     "pino": "10.4.0"
   },
   "devDependencies": {
-    "@testcontainers/redis": "12.2.4"
+    "@testcontainers/postgresql": "12.2.4",
+    "@testcontainers/redis": "12.2.4",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1"
   }
 }

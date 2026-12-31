@@ -1,6 +1,6 @@
 # ReviewPilot: Phase 2 plan
 
-Status: **approved**. Tasks 1 and 2 are done.
+Status: **approved**. Tasks 1 to 3 are done.
 Source of truth: the ReviewPilot build guide. Versions, GitHub docs and BullMQ docs checked 2026-12-31.
 Tasks 1 to 6 do not need the real GitHub App. Task 7 does, and so does [Task 6 of Phase 1](../PLAN.md),
 which is still open.
@@ -43,7 +43,7 @@ Tasks 1 to 6 use a fake GitHub, so they need nothing after approval.
 | Posting once          | One review request containing the summary and the comment, with a hidden marker naming the commit. Before posting, look for that marker in reviews written by the App. | GitHub's API has no idempotency key. If the worker dies after GitHub accepts the review, the next attempt finds the marker. |
 | Running again         | The unique key on repository, pull request, commit and prompt version ignores failed and cancelled runs                                                                | A failed run stays final, but the same commit can get a new run. Answers open question 4.                                   |
 | Triggers              | `opened`, `synchronize`, `reopened`, `ready_for_review`. Drafts are ignored.                                                                                           | A draft is not ready for comments                                                                                           |
-| Retries               | Up to 5 attempts with exponential backoff and jitter. A rate limit waits as long as GitHub asks.                                                                       | Temporary errors heal; a wrong permission or a deleted pull request fails at once                                           |
+| Retries               | Up to 5 attempts with exponential backoff and jitter, counted in Postgres. A rate limit waits as long as GitHub asks.                                                  | Temporary errors heal; a wrong permission or a deleted pull request fails at once                                           |
 | Private key           | The worker reads it from the file named in `GITHUB_PRIVATE_KEY_FILE`. The API never gets it.                                                                           | Less exposure than a value in `.env`. Reviewed when a host is chosen in Phase 3.                                            |
 | Tokens                | One repository, contents read and pull requests write                                                                                                                  | GitHub allows narrowing a token below what the App has. They expire after an hour.                                          |
 | GitHub client         | `@octokit/core` and `@octokit/auth-app`, without the retry and throttling plugins                                                                                      | BullMQ already retries. Two layers of retries would multiply each other.                                                    |

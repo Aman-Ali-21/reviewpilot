@@ -1,13 +1,10 @@
-import { createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { migrateDatabase } from '@reviewpilot/db';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { freePort, killStartedApps, startApp } from '../../../tests/helpers/app-process.ts';
-
-const WEBHOOK_SECRET = 'webhook-secret-for-tests-only-123';
+import { sendWebhook, WEBHOOK_SECRET } from '../../../tests/helpers/send-webhook.ts';
 
 const startApi = (env: Record<string, string>) =>
   startApp(new URL('./main.ts', import.meta.url), {
@@ -88,22 +85,8 @@ describe('the API process', () => {
     });
     await expectReady(port, 200, { postgres: 'ok', redis: 'ok' });
 
-    async function send(action: string, deliveryId: string, secret = WEBHOOK_SECRET) {
-      const fixture = `../../../tests/fixtures/github/installation.${action}.json`;
-      const body = readFileSync(new URL(fixture, import.meta.url));
-      const signature = createHmac('sha256', secret).update(body).digest('hex');
-      const response = await fetch(`http://127.0.0.1:${String(port)}/webhooks/github`, {
-        method: 'POST',
-        body,
-        headers: {
-          'content-type': 'application/json',
-          'x-github-event': 'installation',
-          'x-github-delivery': deliveryId,
-          'x-hub-signature-256': `sha256=${signature}`,
-        },
-      });
-      return response.status;
-    }
+    const send = (action: string, deliveryId: string, secret?: string) =>
+      sendWebhook(port, `installation.${action}`, deliveryId, secret);
 
     const pool = new Pool({ connectionString });
     const storedNames = async () =>

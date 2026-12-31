@@ -1,7 +1,7 @@
 import { PROMPT_VERSION } from '@reviewpilot/core';
 import { EnvError, loadApiEnv, type ApiEnv } from '@reviewpilot/config';
 import { createDatabase } from '@reviewpilot/db';
-import { connectRedis, describeError, handleShutdown } from '@reviewpilot/runtime';
+import { connectRedis, createRunQueue, describeError, handleShutdown } from '@reviewpilot/runtime';
 import { buildServer } from './server.ts';
 
 const DEPENDENCY_TIMEOUT_MS = 2_000;
@@ -24,19 +24,35 @@ async function start(env: ApiEnv): Promise<void> {
       server.log.warn({ error: describeError(error) }, 'Redis is unavailable, reconnecting');
     },
   });
+  const queue = createRunQueue({
+    redisUrl: env.REDIS_URL,
+    onError: (error) => {
+      server.log.error({ error: describeError(error) }, 'queue error');
+    },
+  });
+  // Nobody waits for this: the run is stored, and the worker adds any job that is missing.
+  const addToQueue = (runId: number) => {
+    queue.add(runId).catch((error: unknown) => {
+      server.log.warn({ runId, error: describeError(error) }, 'run not queued yet');
+    });
+  };
   const server = buildServer({
     logLevel: env.LOG_LEVEL,
     checks: { postgres: () => database.ping(), redis: () => redis.ping() },
     webhooks: {
       secret: env.GITHUB_WEBHOOK_SECRET,
       applyInstallationEvent: (delivery, event) => database.applyInstallationEvent(delivery, event),
-      createReviewRun: (delivery, event) =>
-        database.createReviewRun(delivery, event, PROMPT_VERSION),
+      createReviewRun: async (delivery, event) => {
+        const result = await database.createReviewRun(delivery, event, PROMPT_VERSION);
+        if (result.status === 'created') addToQueue(result.runId);
+        return result;
+      },
     },
   });
   // Runs after the last request has finished, so requests never lose their connections.
   server.addHook('onClose', async () => {
     redis.close();
+    await queue.close();
     await database.close();
   });
 
