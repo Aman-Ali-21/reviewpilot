@@ -1,13 +1,8 @@
 import type { InstallationEvent, RepositoryRef } from '@reviewpilot/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { installations, repositories, webhookDeliveries } from './schema.ts';
-
-export interface Delivery {
-  /** The X-GitHub-Delivery header. A redelivery keeps the same ID. */
-  deliveryId: string;
-  eventName: string;
-}
+import { forgetDelivery, recordDelivery, type Delivery, type Transaction } from './deliveries.ts';
+import { installations, repositories } from './schema.ts';
 
 export type ApplyResult =
   | 'applied'
@@ -16,8 +11,6 @@ export type ApplyResult =
   /** Nothing changed or was recorded, so the event can still be redelivered. */
   | 'unknown_installation';
 
-type Transaction = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
-
 /** Records the delivery and applies its event together: either both happen or neither does. */
 export function applyInstallationEvent(
   db: NodePgDatabase,
@@ -25,13 +18,7 @@ export function applyInstallationEvent(
   event: InstallationEvent,
 ): Promise<ApplyResult> {
   return db.transaction(async (tx) => {
-    // If the same delivery is being processed elsewhere, this waits for that to finish.
-    const recorded = await tx
-      .insert(webhookDeliveries)
-      .values({ deliveryId: delivery.deliveryId, event: delivery.eventName })
-      .onConflictDoNothing()
-      .returning({ deliveryId: webhookDeliveries.deliveryId });
-    if (recorded.length === 0) return 'duplicate';
+    if (!(await recordDelivery(tx, delivery))) return 'duplicate';
 
     if (event.type === 'installation.created') {
       await createInstallation(tx, event);
@@ -46,9 +33,7 @@ export function applyInstallationEvent(
       .for('update');
     if (!installation) {
       // Creating it here could bring back data after an uninstall, if events arrive late.
-      await tx
-        .delete(webhookDeliveries)
-        .where(eq(webhookDeliveries.deliveryId, delivery.deliveryId));
+      await forgetDelivery(tx, delivery);
       return 'unknown_installation';
     }
 

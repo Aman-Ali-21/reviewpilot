@@ -9,7 +9,11 @@ function serverWith(checks: Record<string, () => Promise<void>>) {
   return buildServer({
     checks,
     logLevel: 'silent',
-    webhooks: { secret: 'unused', applyInstallationEvent: () => Promise.resolve('applied') },
+    webhooks: {
+      secret: 'unused',
+      applyInstallationEvent: () => Promise.resolve('applied'),
+      createReviewRun: () => Promise.resolve({ status: 'exists' }),
+    },
   });
 }
 

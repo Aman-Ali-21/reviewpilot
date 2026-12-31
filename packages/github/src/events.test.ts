@@ -108,7 +108,7 @@ describe('parseWebhook: incomplete information', () => {
 describe('parseWebhook: ignored', () => {
   it('ignores events it does not use, without reading the body', () => {
     expect(parseWebhook('ping', Buffer.from('not json'))).toEqual({ status: 'ignored' });
-    expect(parse('pull_request', { action: 'opened' })).toEqual({ status: 'ignored' });
+    expect(parse('push', { ref: 'refs/heads/main' })).toEqual({ status: 'ignored' });
   });
 
   it('ignores accepted permissions and actions GitHub may add later', () => {
@@ -156,6 +156,43 @@ describe('parseWebhook: invalid', () => {
     expect(result).toEqual({
       status: 'invalid',
       problems: ['repositories_added.0.id', 'repositories_added.0.full_name'],
+    });
+  });
+});
+
+describe('parseWebhook: pull requests', () => {
+  const opened = fixture('pull_request.opened') as Payload & {
+    pull_request: Record<string, unknown>;
+  };
+  const withPullRequest = (change: Record<string, unknown>) =>
+    parse('pull_request', { ...opened, pull_request: { ...opened.pull_request, ...change } });
+
+  it.each(['opened', 'synchronize', 'reopened', 'ready_for_review'])('accepts %s', (action) => {
+    expect(parse('pull_request', { ...opened, action })).toEqual({
+      status: 'accepted',
+      event: {
+        type: 'pull_request.updated',
+        githubInstallationId: 5001,
+        githubRepositoryId: 9001,
+        repositoryName: 'octo-org/web',
+        prNumber: 7,
+        headSha: 'a'.repeat(40),
+      },
+    });
+  });
+
+  it.each(['closed', 'edited', 'labeled', 'converted_to_draft'])('ignores %s', (action) => {
+    expect(parse('pull_request', { ...opened, action })).toEqual({ status: 'ignored' });
+  });
+
+  it('ignores drafts', () => {
+    expect(withPullRequest({ draft: true })).toEqual({ status: 'ignored' });
+  });
+
+  it('rejects a commit that is not a SHA, without repeating it', () => {
+    expect(withPullRequest({ head: { sha: '../secret' } })).toEqual({
+      status: 'invalid',
+      problems: ['pull_request.head.sha'],
     });
   });
 });

@@ -67,7 +67,7 @@ describe('applyInstallationEvent', () => {
   });
 
   beforeEach(async () => {
-    await pool.query('TRUNCATE installations, repositories, webhook_deliveries');
+    await pool.query('TRUNCATE installations, webhook_deliveries CASCADE');
   });
 
   it('stores an installation with its repositories', async () => {

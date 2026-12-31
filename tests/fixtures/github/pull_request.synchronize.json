@@ -1,0 +1,16 @@
+{
+  "action": "synchronize",
+  "number": 7,
+  "pull_request": {
+    "id": 9500,
+    "number": 7,
+    "state": "open",
+    "draft": false,
+    "title": "Add a greeting",
+    "head": { "ref": "greeting", "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+    "base": { "ref": "main", "sha": "0000000000000000000000000000000000000000" }
+  },
+  "repository": { "id": 9001, "name": "web", "full_name": "octo-org/web", "private": true },
+  "installation": { "id": 5001 },
+  "sender": { "login": "octocat", "id": 1 }
+}

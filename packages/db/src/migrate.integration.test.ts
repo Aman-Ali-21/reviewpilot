@@ -45,7 +45,7 @@ describe('migrations', () => {
   });
 
   beforeEach(async () => {
-    await db.execute(sql`TRUNCATE installations, repositories, webhook_deliveries`);
+    await db.execute(sql`TRUNCATE installations, webhook_deliveries CASCADE`);
   });
 
   it('changes nothing when run again, and keeps existing data', async () => {

@@ -1,5 +1,5 @@
-import type { InstallationEvent } from '@reviewpilot/core';
-import type { ApplyResult, Delivery } from '@reviewpilot/db';
+import type { InstallationEvent, PullRequestEvent } from '@reviewpilot/core';
+import type { ApplyResult, CreateRunResult, Delivery } from '@reviewpilot/db';
 import { parseWebhook, verifySignature } from '@reviewpilot/github';
 import { describeError } from '@reviewpilot/runtime';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -8,9 +8,12 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 // so anyone could make the API hold it in memory. Installation events are far smaller.
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
+const ALREADY_DONE = new Set<string>(['duplicate', 'exists']);
+
 export interface WebhookOptions {
   secret: string;
   applyInstallationEvent: (delivery: Delivery, event: InstallationEvent) => Promise<ApplyResult>;
+  createReviewRun: (delivery: Delivery, event: PullRequestEvent) => Promise<CreateRunResult>;
 }
 
 export function registerWebhookRoutes(server: FastifyInstance, options: WebhookOptions): void {
@@ -46,15 +49,16 @@ export function registerWebhookRoutes(server: FastifyInstance, options: WebhookO
       }
 
       try {
-        const result = await options.applyInstallationEvent(
-          { deliveryId, eventName },
-          webhook.event,
-        );
-        const type = webhook.event.type;
-        if (result === 'unknown_installation')
-          log.warn({ type }, 'webhook not applied: unknown installation');
-        else log.info({ type, result }, 'webhook processed');
-        return await reply.code(result === 'duplicate' ? 200 : 202).send({ result });
+        const { event } = webhook;
+        const delivery = { deliveryId, eventName };
+        const result =
+          event.type === 'pull_request.updated'
+            ? (await options.createReviewRun(delivery, event)).status
+            : await options.applyInstallationEvent(delivery, event);
+        const details = { type: event.type, result };
+        if (result === 'unknown_installation') log.warn(details, 'webhook not applied');
+        else log.info(details, 'webhook processed');
+        return await reply.code(ALREADY_DONE.has(result) ? 200 : 202).send({ result });
       } catch (error) {
         // GitHub does not retry by itself. docs/PLAN.md tracks automating redelivery.
         log.error({ error: describeError(error) }, 'webhook failed, nothing was saved');

@@ -1,7 +1,20 @@
-import type { InstallationEvent } from '@reviewpilot/core';
+import type { InstallationEvent, PullRequestEvent } from '@reviewpilot/core';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { applyInstallationEvent, type ApplyResult, type Delivery } from './installations.ts';
+import type { Delivery } from './deliveries.ts';
+import { applyInstallationEvent, type ApplyResult } from './installations.ts';
+import {
+  claimRun,
+  createReviewRun,
+  finishRun,
+  listUnfinishedRuns,
+  ownsRun,
+  releaseRun,
+  replaceRun,
+  type ClaimedRun,
+  type CreateRunResult,
+  type FinalState,
+} from './review-runs.ts';
 
 export interface DatabaseOptions {
   connectionString: string;
@@ -19,6 +32,28 @@ export interface Database {
   ping(): Promise<void>;
   /** Records the delivery and applies its event together, at most once per delivery ID. */
   applyInstallationEvent(delivery: Delivery, event: InstallationEvent): Promise<ApplyResult>;
+  /** Records the delivery, cancels runs of older commits, and stores a run for this one. */
+  createReviewRun(
+    delivery: Delivery,
+    event: PullRequestEvent,
+    promptVersion: string,
+  ): Promise<CreateRunResult>;
+  /** Marks a run as being worked on. Returns undefined if there is nothing left to do. */
+  claimRun(id: number): Promise<ClaimedRun | undefined>;
+  /** False once the run was cancelled, deleted or taken over by another worker. */
+  ownsRun(run: ClaimedRun): Promise<boolean>;
+  /** Puts a run back in the queue. Returns false if the caller no longer owns it. */
+  releaseRun(run: ClaimedRun): Promise<boolean>;
+  /** Returns false, and changes nothing, if the caller no longer owns the run. */
+  finishRun(
+    run: ClaimedRun,
+    status: FinalState,
+    details?: { reason?: string; githubReviewId?: number },
+  ): Promise<boolean>;
+  /** Cancels a run of an old commit and makes sure the current commit has one. */
+  replaceRun(run: ClaimedRun, currentSha: string): Promise<{ runId: number | undefined }>;
+  /** Runs that should have a job in the queue. */
+  listUnfinishedRuns(olderThanSeconds: number): Promise<number[]>;
   /** Safe to call more than once. */
   close(): Promise<void>;
 }
@@ -45,6 +80,13 @@ export function createDatabase(options: DatabaseOptions): Database {
       await pool.query('SELECT 1');
     },
     applyInstallationEvent: (delivery, event) => applyInstallationEvent(db, delivery, event),
+    createReviewRun: (delivery, event, version) => createReviewRun(db, delivery, event, version),
+    claimRun: (id) => claimRun(db, id),
+    ownsRun: (run) => ownsRun(db, run),
+    releaseRun: (run) => releaseRun(db, run),
+    finishRun: (run, status, details) => finishRun(db, run, status, details),
+    replaceRun: (run, currentSha) => replaceRun(db, run, currentSha),
+    listUnfinishedRuns: (olderThanSeconds) => listUnfinishedRuns(db, olderThanSeconds),
     close() {
       closing ??= pool.end();
       return closing;

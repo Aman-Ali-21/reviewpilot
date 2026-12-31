@@ -1,8 +1,8 @@
-import type { InstallationEvent, RepositoryRef } from '@reviewpilot/core';
+import type { InstallationEvent, PullRequestEvent, RepositoryRef } from '@reviewpilot/core';
 import { z } from 'zod';
 
 export type ParsedWebhook =
-  | { status: 'accepted'; event: InstallationEvent }
+  | { status: 'accepted'; event: InstallationEvent | PullRequestEvent }
   /** A valid kind of webhook that ReviewPilot has no use for. */
   | { status: 'ignored' }
   /** Names the bad fields. Safe to log: it never contains a value. */
@@ -72,11 +72,37 @@ const repositoriesChanged = z
     };
   });
 
+const pullRequest = z
+  .object({
+    installation: z.object({ id: githubId }),
+    repository,
+    pull_request: z.object({
+      number: z.int().positive(),
+      draft: z.boolean(),
+      head: z.object({ sha: z.string().regex(/^[0-9a-f]{40,64}$/) }),
+    }),
+  })
+  .transform((payload): PullRequestEvent | undefined => {
+    // GitHub sends another event when a draft becomes ready.
+    if (payload.pull_request.draft) return undefined;
+    return {
+      type: 'pull_request.updated',
+      githubInstallationId: payload.installation.id,
+      githubRepositoryId: payload.repository.githubRepositoryId,
+      repositoryName: payload.repository.fullName,
+      prNumber: payload.pull_request.number,
+      headSha: payload.pull_request.head.sha,
+    };
+  });
+
+/** Gives undefined for a valid event that needs no work. */
+type EventSchema = z.ZodType<InstallationEvent | PullRequestEvent | undefined>;
+
 // Maps, because looking up "constructor" in a plain object would find something.
-const schemas = new Map<string, Map<string, z.ZodType<InstallationEvent>>>([
+const schemas = new Map<string, Map<string, EventSchema>>([
   [
     'installation',
-    new Map<string, z.ZodType<InstallationEvent>>([
+    new Map<string, EventSchema>([
       ['created', created],
       ['deleted', statusChange('installation.deleted')],
       ['suspend', statusChange('installation.suspended')],
@@ -85,9 +111,18 @@ const schemas = new Map<string, Map<string, z.ZodType<InstallationEvent>>>([
   ],
   [
     'installation_repositories',
-    new Map<string, z.ZodType<InstallationEvent>>([
+    new Map<string, EventSchema>([
       ['added', repositoriesChanged],
       ['removed', repositoriesChanged],
+    ]),
+  ],
+  [
+    'pull_request',
+    new Map<string, EventSchema>([
+      ['opened', pullRequest],
+      ['synchronize', pullRequest],
+      ['reopened', pullRequest],
+      ['ready_for_review', pullRequest],
     ]),
   ],
 ]);
@@ -95,7 +130,7 @@ const schemas = new Map<string, Map<string, z.ZodType<InstallationEvent>>>([
 const withAction = z.object({ action: z.string() });
 
 /**
- * Turns a webhook into a {@link InstallationEvent}. Verify its signature first.
+ * Turns a webhook into ReviewPilot's own event type. Verify its signature first.
  * @param eventName The X-GitHub-Event header.
  */
 export function parseWebhook(eventName: string, body: Buffer): ParsedWebhook {
@@ -115,7 +150,8 @@ export function parseWebhook(eventName: string, body: Buffer): ParsedWebhook {
   if (!schema) return { status: 'ignored' };
 
   const result = schema.safeParse(payload);
-  return result.success ? { status: 'accepted', event: result.data } : invalid(result.error);
+  if (!result.success) return invalid(result.error);
+  return result.data ? { status: 'accepted', event: result.data } : { status: 'ignored' };
 }
 
 function invalid(error: z.ZodError): ParsedWebhook {

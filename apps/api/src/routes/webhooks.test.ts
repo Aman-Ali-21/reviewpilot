@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { buildServer, type ServerOptions } from '../server.ts';
 
-type Apply = ServerOptions['webhooks']['applyInstallationEvent'];
+type Webhooks = ServerOptions['webhooks'];
+type Apply = Webhooks['applyInstallationEvent'];
+type CreateRun = Webhooks['createReviewRun'];
 
 const secret = 'webhook-secret-for-tests-only-123';
 const fixture = (name: string) =>
@@ -11,14 +13,18 @@ const fixture = (name: string) =>
 const created = fixture('installation.created');
 const sign = (body: Buffer) => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
 
-function setup(apply: Apply = () => Promise.resolve('applied')) {
+function setup(
+  apply: Apply = () => Promise.resolve('applied'),
+  createRun: CreateRun = () => Promise.resolve({ status: 'created', runId: 1 }),
+) {
+  const createReviewRun = vi.fn(createRun);
   const applyInstallationEvent = vi.fn(apply);
   const logs: string[] = [];
   const server = buildServer({
     checks: {},
     logLevel: 'trace',
     logStream: { write: (line) => void logs.push(line) },
-    webhooks: { secret, applyInstallationEvent },
+    webhooks: { secret, applyInstallationEvent, createReviewRun },
   });
   const send = (body: Buffer, changes: Record<string, string | undefined> = {}) => {
     const headers: Record<string, string | undefined> = {
@@ -39,7 +45,7 @@ function setup(apply: Apply = () => Promise.resolve('applied')) {
       headers: Object.fromEntries(sent),
     });
   };
-  return { send, applyInstallationEvent, logs: () => logs.join('') };
+  return { send, applyInstallationEvent, createReviewRun, logs: () => logs.join('') };
 }
 
 describe('POST /webhooks/github', () => {
@@ -58,6 +64,30 @@ describe('POST /webhooks/github', () => {
   ] as const)('answers %s with %i', async (result, status) => {
     const { send } = setup(() => Promise.resolve(result));
     expect((await send(created)).statusCode).toBe(status);
+  });
+
+  it('stores a run for a pull request', async () => {
+    const { send, createReviewRun, applyInstallationEvent } = setup();
+    const opened = fixture('pull_request.opened');
+    expect((await send(opened, { 'x-github-event': 'pull_request' })).statusCode).toBe(202);
+    expect(createReviewRun).toHaveBeenCalledExactlyOnceWith(
+      { deliveryId: 'delivery-1', eventName: 'pull_request' },
+      expect.objectContaining({ prNumber: 7, githubRepositoryId: 9001 }),
+    );
+    expect(applyInstallationEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['duplicate', 200],
+    ['exists', 200],
+    ['unknown_installation', 202],
+    ['suspended', 202],
+  ] as const)('answers a pull request that is %s with %i', async (status, code) => {
+    const { send } = setup(undefined, () => Promise.resolve({ status }));
+    const response = await send(fixture('pull_request.opened'), {
+      'x-github-event': 'pull_request',
+    });
+    expect(response.statusCode).toBe(code);
   });
 
   it.each([

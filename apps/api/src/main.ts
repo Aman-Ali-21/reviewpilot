@@ -1,3 +1,4 @@
+import { PROMPT_VERSION } from '@reviewpilot/core';
 import { EnvError, loadApiEnv, type ApiEnv } from '@reviewpilot/config';
 import { createDatabase } from '@reviewpilot/db';
 import { connectRedis, describeError, handleShutdown } from '@reviewpilot/runtime';
@@ -29,6 +30,8 @@ async function start(env: ApiEnv): Promise<void> {
     webhooks: {
       secret: env.GITHUB_WEBHOOK_SECRET,
       applyInstallationEvent: (delivery, event) => database.applyInstallationEvent(delivery, event),
+      createReviewRun: (delivery, event) =>
+        database.createReviewRun(delivery, event, PROMPT_VERSION),
     },
   });
   // Runs after the last request has finished, so requests never lose their connections.
